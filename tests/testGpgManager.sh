@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# testGpgManager.sh v1.1
+# testGpgManager.sh v1.0
 # End-to-End (E2E), Cryptography, Negative Security & Fault Injection Test Suite.
 # Compatible with GnuPG 2.0.x, 2.2.x, 2.3.x, and 2.4.x+ (Oracle Linux / RHEL / CentOS / Debian).
 # Runs entirely inside an isolated temporary GNUPGHOME sandbox.
