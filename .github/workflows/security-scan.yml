@@ -201,7 +201,7 @@ jobs:
             PKG_VER="${GITHUB_REF#refs/tags/v}"
           else
             SHORT_SHA="${GITHUB_SHA::7}"
-            PKG_VER="1.6.1-${SHORT_SHA}"
+            PKG_VER="1.0.0-${SHORT_SHA}"
           fi
           echo "version=${PKG_VER}" >> "${GITHUB_OUTPUT}"
 
