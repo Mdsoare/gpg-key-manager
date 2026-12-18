@@ -46,6 +46,7 @@ mkdir -p "${TEST_LOG_DIR}"
 PASS_COUNT=0
 FAIL_COUNT=0
 
+# shellcheck disable=SC2329
 cleanup() {
     gpgconf --kill gpg-agent >/dev/null 2>&1 || true
     gpgconf --kill keyboxd >/dev/null 2>&1 || true
@@ -761,9 +762,9 @@ WriteTestMsg "[*] TESTE 25/25: Validação de ajuda (--help / --help-ext) e padr
 HELP_SHORT_OUT="$("${MANAGER_SCRIPT}" --help 2>&1 || true)"
 HELP_EXT_OUT="$(NO_COLOR=1 "${MANAGER_SCRIPT}" --help-ext 2>&1 || true)"
 
-if printf '%s' "${HELP_SHORT_OUT}" | grep -q -- "--help-ext" && \
-   printf '%s' "${HELP_EXT_OUT}" | grep -q "GUIA DE AJUDA, REFERÊNCIA E EXEMPLOS PRÁTICOS" && \
-   ! printf '%s' "${HELP_EXT_OUT}" | grep -q $'\033'; then
+if grep -q -- "--help-ext" <<< "${HELP_SHORT_OUT}" && \
+   grep -q "GUIA DE AJUDA, REFERÊNCIA E EXEMPLOS PRÁTICOS" <<< "${HELP_EXT_OUT}" && \
+   ! grep -q $'\033' <<< "${HELP_EXT_OUT}"; then
     assert_pass "Ajuda resumida (--help), guia estendido (--help-ext) e supressão de ANSI via NO_COLOR=1 validados."
 else
     assert_fail "Falha na saída de --help / --help-ext ou vazamento de sequências ANSI com NO_COLOR=1."
