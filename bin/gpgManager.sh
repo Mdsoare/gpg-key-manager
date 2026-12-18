@@ -812,7 +812,7 @@ func_encrypt_file() {
     local raw_target="${2:-${FILE_OUT}}"
     local target_recipient="${3:-${RECIPIENT}}"
 
-    if [[ -z "${raw_source}" && is_interactive_mode ]]; then
+    if [[ -z "${raw_source}" ]] && is_interactive_mode; then
         prompt_input "[?] Informe o caminho do arquivo a ser CRIPTOGRAFADO: " raw_source
     fi
 
@@ -928,7 +928,7 @@ func_decrypt_file() {
     local raw_source="${1:-${FILE_IN}}"
     local raw_target="${2:-${FILE_OUT}}"
 
-    if [[ -z "${raw_source}" && is_interactive_mode ]]; then
+    if [[ -z "${raw_source}" ]] && is_interactive_mode; then
         prompt_input "[?] Informe o caminho do arquivo cifrado a ser DESCRIPTOGRAFADO: " raw_source
     fi
 
@@ -1054,7 +1054,7 @@ lookup_friendly_uid_by_keyid() {
 func_inspect_packets() {
     local raw_target="${1:-${FILE_IN}}"
 
-    if [[ -z "${raw_target}" && is_interactive_mode ]]; then
+    if [[ -z "${raw_target}" ]] && is_interactive_mode; then
         prompt_input "[?] Informe o caminho do arquivo para INSPEÇÃO FORENSE DE PACOTES: " raw_target
     fi
 
@@ -1163,7 +1163,7 @@ func_change_key_expiration() {
         return 1
     fi
 
-    if [[ -z "${new_expire}" || ( is_interactive_mode && "${new_expire}" == "${DEFAULT_PRAZO}" ) ]]; then
+    if [[ -z "${new_expire}" ]] || { is_interactive_mode && [[ "${new_expire}" == "${DEFAULT_PRAZO}" ]]; }; then
         echo "  (Exemplos: 0 = sem expiração, 1w = 1 semana, 30d = 30 dias, 6m = 6 meses, 1y = 1 ano)"
         prompt_input "Informe o novo prazo de expiração a partir de hoje [${PRAZO}]: " input_exp
         new_expire="${input_exp:-${PRAZO}}"
