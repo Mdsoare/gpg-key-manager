@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # gpgManager.sh
-# Unified GPG Key Management & Cryptography Suite (v1.6.1 - ANSI Color TUI, Extended Help, Dual-Mode & Hardened File Transfer CLI)
+# Unified GPG Key Management & Cryptography Suite (v1.0 - ANSI Color TUI, Extended Help, Dual-Mode & Hardened File Transfer CLI)
 # Auto-detects GnuPG 2.0.x, 2.2.x, 2.3.x, and 2.4.x+ engines (Oracle Linux / RHEL / Debian).
 # Supports both Interactive Menu (TUI) with ANSI colors/prompts and CLI batch automation.
 #
