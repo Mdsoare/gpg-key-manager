@@ -1,0 +1,98 @@
+name: Publish GitHub Release
+
+on:
+  workflow_run:
+    workflows: ["DevSecOps Unified Security Scan"]
+    types: [completed]
+    branches: ["main", "master"]
+
+concurrency:
+  group: "github-release"
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    name: Verify & Publish Release
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar Artefato Homologado do CI
+        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          workflow: "DevSecOps Unified Security Scan"
+          run_id: ${{ github.event.workflow_run.id }}
+          name: gpg-key-manager-release
+          path: ./dist
+
+      - name: Verificar Integridade Criptográfica (SHA256) e Extrair Manifesto
+        id: verify
+        run: |
+          cd ./dist
+          sha256sum -c ./*.sha256
+          TAR_FILE="$(ls -1 gpg-manager-*.tar.gz | head -n 1)"
+          SHA_FILE="$(ls -1 gpg-manager-*.tar.gz.sha256 | head -n 1)"
+          PKG_VER="${TAR_FILE#gpg-manager-}"
+          PKG_VER="${PKG_VER%.tar.gz}"
+
+          # Extrai o BUILD_INFO interno para incluir nas notas da Release
+          tar -xzf "${TAR_FILE}" --wildcards "*/BUILD_INFO" -O > ../BUILD_INFO_EXTRACTED.txt
+
+          echo "tar_file=${TAR_FILE}" >> "${GITHUB_OUTPUT}"
+          echo "sha_file=${SHA_FILE}" >> "${GITHUB_OUTPUT}"
+          echo "pkg_ver=${PKG_VER}" >> "${GITHUB_OUTPUT}"
+
+      - name: Publicar GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          TAR_FILE: ${{ steps.verify.outputs.tar_file }}
+          SHA_FILE: ${{ steps.verify.outputs.sha_file }}
+          PKG_VER: ${{ steps.verify.outputs.pkg_ver }}
+        run: |
+          NOTES_FILE="$(mktemp)"
+          {
+            echo "## GPG Key Manager Suite — Release \`${PKG_VER}\`"
+            echo ""
+            echo "Pacote homologado automaticamente pelo pipeline **DevSecOps Unified Security Scan** (SAST, Secret Scanning e 25 baterias E2E aprovadas)."
+            echo ""
+            echo "### Verificação de Integridade (SHA256)"
+            echo "\`\`\`text"
+            cat "./dist/${SHA_FILE}"
+            echo "\`\`\`"
+            echo ""
+            echo "### Manifesto de Proveniência (\`BUILD_INFO\`)"
+            echo "\`\`\`text"
+            cat ./BUILD_INFO_EXTRACTED.txt
+            echo "\`\`\`"
+          } > "${NOTES_FILE}"
+
+          if [[ "${PKG_VER}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            TAG_NAME="v${PKG_VER}"
+            RELEASE_TITLE="GPG Key Manager Suite ${TAG_NAME}"
+            PRERELEASE_FLAG=""
+          else
+            TAG_NAME="latest-main"
+            RELEASE_TITLE="GPG Key Manager Suite (Build Contínuo - ${PKG_VER})"
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release delete "${TAG_NAME}" --yes --cleanup-tag
+          fi
+
+          gh release create "${TAG_NAME}" \
+            "./dist/${TAR_FILE}" \
+            "./dist/${SHA_FILE}" \
+            --target "${HEAD_SHA}" \
+            --title "${RELEASE_TITLE}" \
+            --notes-file "${NOTES_FILE}" \
+            ${PRERELEASE_FLAG}
+
+          rm -f "${NOTES_FILE}" ./BUILD_INFO_EXTRACTED.txt

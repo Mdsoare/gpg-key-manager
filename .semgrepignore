@@ -5,15 +5,12 @@
 *.log
 
 # Artefatos de Build, Deploy e Empacotamento
-build/
 out/
 dist/
 artifacts/
 build_artifact/
 
-# Relatórios, Artefatos e Dumps SARIF
+# Relatórios SARIF e Cobertura
 *.sarif
-*.json
-*.xml
 coverage/
 .coverage

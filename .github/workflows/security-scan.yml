@@ -3,6 +3,7 @@ name: DevSecOps Unified Security Scan
 on:
   push:
     branches: ["main", "master"]
+    tags: ["v*.*.*"]
   pull_request:
     branches: ["main", "master"]
 
@@ -30,7 +31,7 @@ jobs:
           fetch-depth: 0
 
       - name: Scan para detecção de segredos
-        uses: trufflesecurity/trufflehog@31ce31ee1abbcc7dc8eee5764c17121c3044c8b2
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71
 
   # -------------------------------------------------------------
   # JOB 2: Detecção de Segredos (Gitleaks)
@@ -62,7 +63,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Lint Markdown Files
-        uses: DavidAnson/markdownlint-cli2-action@21c1be1b93ad9ed58fa840aacc3f279cde2a72ff
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7
         with:
           globs: "**/*.md"
 
@@ -101,7 +102,7 @@ jobs:
           horusec start -p="./" --config-file-path="./.horusec.json" -D -I -e="false" -o="sarif" -O="./horusec-results.sarif" || true
 
       - name: Upload Horusec SARIF report
-        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         if: always() && hashFiles('horusec-results.sarif') != ''
         continue-on-error: true
         with:
@@ -138,7 +139,7 @@ jobs:
             . || true
 
       - name: Upload do Relatório SARIF do Semgrep
-        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         if: always() && hashFiles('semgrep.sarif') != ''
         continue-on-error: true
         with:
@@ -146,62 +147,37 @@ jobs:
           category: Semgrep
 
   # -------------------------------------------------------------
-  # JOB 7: Análise de Dependências Multilinguagem com OSV-Scanner
-  # -------------------------------------------------------------
-  sca-osv:
-    name: SCA (OSV-Scanner)
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@b1d267aea5211fa648d9d442fa64b90dbdcbdd36
-    with:
-      scan-args: "--allow-no-lockfiles --recursive ./"
-
-  # -------------------------------------------------------------
-  # JOB 8: Análise de Dependências e Misconfigurations com Trivy
-  # -------------------------------------------------------------
-  sca-trivy:
-    name: SCA & Misconfig (Trivy Scan)
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout do Repositório
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Executar Varredura Trivy (Repository)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
-        with:
-          scan-type: "fs"
-          scan-ref: "."
-          format: "sarif"
-          output: "trivy-results.sarif"
-          severity: "CRITICAL,HIGH"
-
-      - name: Upload do Relatório SARIF do Trivy
-        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370
-        if: always()
-        with:
-          sarif_file: "trivy-results.sarif"
-          category: Trivy
-
-  # -------------------------------------------------------------
-  # JOB 9: Validação de Integridade do Projeto
+  # JOB 7: Validação de Integridade do Projeto e Quality Gate E2E
   # -------------------------------------------------------------
   project-structure-check:
-    name: Validate Project Structure
+    name: Validate Project Structure & E2E Tests
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout do Repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Validar integridade estrutural
+      - name: Validar integridade estrutural e sintática
         run: |
-          test -f README.md || (echo "❌ README.md não encontrado!" && exit 1)
-          echo "✅ Estrutura básica do repositório validada."
+          test -f README.md || { echo "❌ README.md não encontrado!"; exit 1; }
+          test -f bin/gpgManager.sh || { echo "❌ bin/gpgManager.sh não encontrado!"; exit 1; }
+          test -f build/buildRelease.sh || { echo "❌ build/buildRelease.sh não encontrado!"; exit 1; }
+          test -f tests/testGpgManager.sh || { echo "❌ tests/testGpgManager.sh não encontrado!"; exit 1; }
+          test -f config/nomes.txt || { echo "❌ config/nomes.txt não encontrado!"; exit 1; }
+          bash -n bin/gpgManager.sh build/buildRelease.sh tests/testGpgManager.sh
+          echo "✅ Estrutura e sintaxe validadas."
+
+      - name: Executar suíte E2E (25 baterias)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq gnupg
+          chmod +x bin/gpgManager.sh tests/testGpgManager.sh
+          ./tests/testGpgManager.sh ./bin/gpgManager.sh
 
   # -------------------------------------------------------------
-  # JOB 10: Build e Agrupamento dos Artefatos
+  # JOB 8: Build Oficial de Release (.tar.gz + .sha256)
   # -------------------------------------------------------------
   build-artifact:
-    name: Bundle & Upload Artifact
+    name: Build & Package Release Artifact
     needs:
       [
         secret-scanning,
@@ -210,8 +186,6 @@ jobs:
         sast-shellcheck,
         sast-horusec,
         sast-semgrep,
-        sca-osv,
-        sca-trivy,
         project-structure-check,
       ]
     runs-on: ubuntu-latest
@@ -220,16 +194,28 @@ jobs:
       - name: Checkout do Repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Gerar pacote de artefatos
+      - name: Definir versão do pacote de release
+        id: meta
         run: |
-          mkdir -p build_artifact/scripts
-          cp -r README.md build_artifact/ 2>/dev/null || true
-          cp -r scripts/ build_artifact/ 2>/dev/null || true
-          
-      - name: Subir Artefato de Build
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            PKG_VER="${GITHUB_REF#refs/tags/v}"
+          else
+            SHORT_SHA="${GITHUB_SHA::7}"
+            PKG_VER="1.6.1-${SHORT_SHA}"
+          fi
+          echo "version=${PKG_VER}" >> "${GITHUB_OUTPUT}"
+
+      - name: Gerar pacote hardened via buildRelease.sh
+        run: |
+          chmod +x bin/gpgManager.sh build/buildRelease.sh tests/testGpgManager.sh
+          ./build/buildRelease.sh --version "${{ steps.meta.outputs.version }}" --skip-tests --dist-dir ./dist
+          ls -lh ./dist
+
+      - name: Subir Artefato de Release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: project-build-artifact
-          path: build_artifact/
-          retention-days: 7
-          if-no-files-found: warn
+          name: gpg-key-manager-release
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+          

@@ -17,7 +17,6 @@
   "ignoreFilesCustomRules": [
     ".vscode/",
     ".cache/",
-    "build/",
     "out/",
     "dist/",
     "artifacts/",

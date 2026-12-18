@@ -1,7 +1,6 @@
-# Configuração do GitHub Dependabot para Repositório PowerShell / ShellScript
+# Configuração do GitHub Dependabot para ações de CI/CD da suíte GPG Key Manager
 version: 2
 updates:
-  # GitHub Actions (Workflows e Reusable Actions)
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

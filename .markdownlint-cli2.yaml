@@ -1,11 +1,11 @@
-# Configuração do markdownlint-cli2 para o repositório Linux Security Audit Checklist
-config:  
-  MD013: false # Ignora comprimento de linha
-  MD022: false # Ignora espaçamento de títulos
-  MD024: false # Permite títulos duplicados se estiverem em seções diferentes (opcional)
-  MD031: false # Ignora espaçamento de blocos de código
-  MD047: false # Ignora exigência de quebra de linha no fim do arquivo
-    
-# Ignorar pastas de sistema ou dependências se houverem
-ignores:  
-  - "LICENSE"
+# Configuração do markdownlint-cli2 para o repositório GPG Key Manager Suite
+config:
+  MD013: false # Permite linhas longas em comandos CLI, tabelas e saídas de terminal
+  MD024:
+    siblings_only: true # Permite títulos iguais apenas em seções distintas do mesmo nível
+
+ignores:
+  - ".cache/**"
+  - "build_artifact/**"
+  - "dist/**"
+  - "artifacts/**"
